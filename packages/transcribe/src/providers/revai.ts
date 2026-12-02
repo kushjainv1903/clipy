@@ -52,15 +52,13 @@ const TranscriptElement = z
 
 const Transcript = z
   .object({
-    monologues: z
-      .array(
-        z
-          .object({
-            elements: z.array(TranscriptElement).optional(),
-          })
-          .passthrough(),
-      )
-      .optional(),
+    monologues: z.array(
+      z
+        .object({
+          elements: z.array(TranscriptElement),
+        })
+        .passthrough(),
+    ),
   })
   .passthrough();
 
