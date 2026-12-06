@@ -1789,6 +1789,82 @@ describe("upload progress", () => {
 });
 
 describe("revai", () => {
+  it.each([
+    {},
+    { error: SECRET_TEXT },
+    { monologues: [{}] },
+    { monologues: [{ speaker: 0 }] },
+    { monologues: null },
+    { monologues: "invalid" },
+    { monologues: [{ elements: null }] },
+  ])("rejects malformed transcript response %j", async (payload) => {
+    server = await fakeServer((req, res) => {
+      if (
+        req.url === "/speechtotext/v1/jobs" &&
+        req.method === "POST"
+      ) {
+        return json(res, {
+          id: "rev-invalid",
+          status: "transcribed",
+        });
+      }
+
+      if (
+        req.url ===
+        "/speechtotext/v1/jobs/rev-invalid/transcript"
+      ) {
+        return json(res, payload);
+      }
+
+      json(res, {}, 404);
+    });
+
+    await expectSafeError(
+      transcribeRevAI(await audioInput(1), {
+        apiKey: KEY,
+        baseUrl: server.url,
+      }),
+      "revai",
+      200,
+    );
+  });
+  it.each([
+    { monologues: [] },
+    { monologues: [{ speaker: 0, elements: [] }] },
+  ])("accepts an explicit empty transcript %j", async (payload) => {
+    server = await fakeServer((req, res) => {
+      if (
+        req.url === "/speechtotext/v1/jobs" &&
+        req.method === "POST"
+      ) {
+        return json(res, {
+          id: "rev-empty",
+          status: "transcribed",
+        });
+      }
+
+      if (
+        req.url ===
+        "/speechtotext/v1/jobs/rev-empty/transcript"
+      ) {
+        return json(res, payload);
+      }
+
+      json(res, {}, 404);
+    });
+
+    const result = await transcribeRevAI(
+      await audioInput(1),
+      {
+        apiKey: KEY,
+        baseUrl: server.url,
+      },
+    );
+
+    expect(result.segments).toEqual([]);
+    expect(result.gaps).toEqual([]);
+    expect(result.engine).toBe("revai");
+  });
   it.each([undefined, "es"])("submits multipart media (language %s), polls the job, and maps monologue elements to ms segments", async (language) => {
     let polls = 0;
     server = await fakeServer((req, res) => {
